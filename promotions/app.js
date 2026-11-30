@@ -221,25 +221,41 @@ function renderBrands() {
   for (const type of new Set(allOffers.map((offer) => offer.type))) typeFilter.add(new Option(type));
 }
 
+const {promotionHeaders, promotionWidths} = window.dateExport;
+const promotionDate = scan?.checkedOn || checkedOn;
+const currentPromotionSnapshot = {offers: allOffers};
+
+function promotionSnapshots() {
+  if (!scan || scan.checkedOn === checkedOn) return [[promotionDate, currentPromotionSnapshot]];
+  return [[checkedOn, {offers}], [promotionDate, scan]];
+}
+
+function promotionRow(offer, recordDate) {
+  return [offer.type, offer.title, recordDate, offer.start || '', offer.end || '', '匈牙利',
+    brands[offer.brand]?.label || offer.brand, offer.model, window.dateExport.offerContent(offer, 'HUF', savings(offer)),
+    offer.screenshotUrl || '', offer.url];
+}
+
+window.dateExport.setup({
+  anchor: exportButton,
+  kind: 'promotions',
+  getCurrent: promotionSnapshots,
+  makeRows: (date, snapshot) => snapshot.offers.map((offer) => promotionRow(offer, date)),
+  headers: promotionHeaders,
+  widths: promotionWidths,
+  links: 10,
+  name: '匈牙利摩托车促销'
+});
+
 exportButton.addEventListener('click', async () => {
   if (!visibleOffers.length) return;
   const selection = visibleOffers;
-  const headers = ['核对日期', '品牌', '活动名称', '活动类型', '适用车型', '状态', '原价 HUF', '促销价 HUF', '优惠 HUF', '优惠 USD', '优惠 EUR', '优惠幅度', '促销价 USD', '促销价 EUR', '开始日期', '截止日期', '期限补充', '参与范围', '中文摘要', '条件', '来源', '原文链接', '价格依据链接'];
-  const records = selection.map((offer) => {
-    const brand = brands[offer.brand];
-    const difference = savings(offer);
-    return [offer.checkedOn || checkedOn, brand.label, offer.title, offer.type, offer.model, offerStatus(offer),
-      offer.original, offer.price, difference, equivalent(difference, 'USD'), equivalent(difference, 'EUR'),
-      difference == null ? null : percentage.format(difference / offer.original),
-      equivalent(offer.price, 'USD'), equivalent(offer.price, 'EUR'), offer.start || unlisted, offer.end || unlisted,
-      offer.timing || '', brand.scope, offer.translated === false ? '待翻译：' + offer.summary : offer.summary, offer.terms || '', brand.publisher + (brand.dealer ? '（经销商）' : '（官方渠道）'), offer.url, offer.priceUrl || ''];
-  });
+  const records = selection.map((offer) => promotionRow(offer, offer.checkedOn || promotionDate));
   exportButton.disabled = true;
   download.hidden = true;
   downloadStatus.textContent = '正在生成 Excel…';
   try {
-    const blob = await window.createCatalogWorkbook(headers, records,
-      [15, 18, 33, 15, 36, 20, 16, 16, 16, 16, 16, 14, 16, 16, 15, 15, 22, 46, 80, 66, 28, 75, 58], 21);
+    const blob = await window.createCatalogWorkbook(promotionHeaders, records, promotionWidths, 10, '匈牙利摩托车促销');
     if (downloadUrl) URL.revokeObjectURL(downloadUrl);
     downloadUrl = URL.createObjectURL(blob);
     download.href = downloadUrl;
@@ -257,7 +273,7 @@ exportButton.addEventListener('click', async () => {
 
 for (const filter of [brandFilter, typeFilter, statusFilter, query]) filter.addEventListener('input', render);
 byId('checked-date').textContent = '来源核对日期 ' + (scan?.checkedOn || checkedOn)
-  + (scan ? ' · 下次计划 ' + scan.nextDate : '') + ' · 导出当前筛选结果';
+  + (scan ? ' · 下次计划 ' + window.dateExport.nextDate(scan.checkedOn, 30) : '') + ' · 导出当前筛选结果';
 byId('scan-details').hidden = !scan;
 if (scan) {
   for (const source of scan.sources) {

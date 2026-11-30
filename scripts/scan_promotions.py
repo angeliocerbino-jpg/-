@@ -343,8 +343,10 @@ SOURCES = {
 
 def main():
     previous = json.loads(SNAPSHOT.read_text().removeprefix("const promotionScan = ").strip().removesuffix(";")) if SNAPSHOT.exists() else {}
-    if not FORCE and TODAY.isoformat() < previous.get("nextDate",""):
-        print("Scan not due until",previous["nextDate"])
+    last_scan = previous.get("checkedOn")
+    due = date.fromisoformat(last_scan) + timedelta(days=30) if last_scan else TODAY
+    if not FORCE and TODAY < due:
+        print("Scan not due until", due)
         return
     with ThreadPoolExecutor(max_workers=5) as pool:
         batches = list(pool.map(lambda pair: scan_brand(*pair),SOURCES.items()))
@@ -361,7 +363,7 @@ def main():
     unique = {(item["brand"],item["url"],item["model"]):item for item in records}
     records = list(unique.values())
     translate(records,previous.get("offers",[]))
-    snapshot = dict(checkedOn=TODAY.isoformat(),nextDate=(TODAY+timedelta(days=15)).isoformat(),
+    snapshot = dict(checkedOn=TODAY.isoformat(),nextDate=(TODAY+timedelta(days=30)).isoformat(),
                     sources=[report for _, report in batches],offers=records)
     SNAPSHOT.write_text("const promotionScan = "+json.dumps(snapshot,ensure_ascii=False,indent=2)+";\n")
     print([(r['brand'],r['pages'],r['offers'],len(r['failed'])) for r in snapshot["sources"]])

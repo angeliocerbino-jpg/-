@@ -638,4 +638,30 @@ function updatePeriodHelp() {
 }
 
 updatePeriodHelp();
-if (historyState === 'loading') loadPriceHistory();
+const datedPriceHistory = historyState === 'loading' ? loadPriceHistory() : Promise.resolve();
+
+
+window.dateExport.setup({
+  anchor: byId('sort').closest('label'),
+  async getCurrent() {
+    await datedPriceHistory;
+    const captures = new Map([...periods].map(([date, period]) => [date, period.quotes]));
+    const baseline = new Map();
+    for (const row of rows) {
+      if (!Number.isFinite(row.price) || !row.date || captures.has(row.date)) continue;
+      if (!baseline.has(row.date)) baseline.set(row.date, new Map());
+      baseline.get(row.date).set(row.id, {price: row.price});
+    }
+    return [...captures, ...baseline];
+  },
+  makeRows(date, quotes) {
+    return rows.filter((row) => quotes.has(row.id)).map((row) => {
+      const {price} = quotes.get(row.id);
+      return [date, categories[row.cat], displayBand(row.band), row.brand, row.model,
+        price, exchange(price, 'USD'), exchange(price, 'EUR')];
+    });
+  },
+  headers: ['采集日期', '品类', '排量段', '品牌', '型号', '价格（HUF）', '价格（USD）', '价格（EUR）'],
+  widths: [16, 18, 20, 18, 25, 18, 18, 18],
+  name: '匈牙利竞品价格'
+});

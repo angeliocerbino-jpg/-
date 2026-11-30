@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '17 8 * * *'
   workflow_dispatch:
+    inputs:
+      force_scan:
+        description: 'Run both scans now, even before their next scheduled date'
+        type: boolean
+        default: true
 permissions:
   contents: write
 concurrency:
@@ -14,9 +19,11 @@ jobs:
     timeout-minutes: 15
     env:
       DEEPL_AUTH_KEY: ${{ secrets.DEEPL_AUTH_KEY }}
-      FORCE_PROMO_SCAN: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+      FORCE_PROMO_SCAN: ${{ github.event_name == 'workflow_dispatch' && inputs.force_scan && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -24,6 +31,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install lxml==6.1.1
+      - name: Archive current and earlier snapshots
+        run: python scripts/archive_export_dates.py promotions
       - name: Scan Hungarian promotions
         id: promotions
         continue-on-error: true
@@ -32,14 +41,16 @@ jobs:
         id: prices
         continue-on-error: true
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+          if [ "$FORCE_PROMO_SCAN" = "1" ]; then
             node scripts/scan_prices.mjs --force
           else
             node scripts/scan_prices.mjs
           fi
+      - name: Archive updated snapshots
+        run: python scripts/archive_export_dates.py promotions
       - name: Publish updated snapshots
         run: |
-          git add data/price-history.json promotions/scan-data.js
+          git add data/export-history data/price-history.json promotions/scan-data.js
           if git diff --cached --quiet; then exit 0; fi
           git -c user.name='promotion-scan[bot]' -c user.email='promotion-scan[bot]@users.noreply.github.com' commit -m 'Refresh Hungarian prices and promotions'
           git push
