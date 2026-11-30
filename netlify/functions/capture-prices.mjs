@@ -1,11 +1,4 @@
-import { getStore } from '@netlify/blobs';
-import { captureDuePrices } from '../lib/price-history.mjs';
-import { capturePrices } from '../lib/price-sources.mjs';
-
-export const config = { schedule: '0 8 * * *' };
-
+// Scheduled capture moved to the GitHub Actions workflow.
 export default async function handler() {
-  const store = getStore({ name: 'cfmoto-hu-price-history', consistency: 'strong' });
-  await captureDuePrices(store, capturePrices);
-  return new Response(null, { status: 204 });
+  return new Response(null, { status: 410 });
 }

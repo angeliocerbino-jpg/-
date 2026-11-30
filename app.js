@@ -576,7 +576,7 @@ function showPriceHistory(row) {
 
 async function loadPriceHistory() {
   try {
-    const response = await fetch('./.netlify/functions/price-history', {signal: AbortSignal.timeout(8500)});
+    const response = await fetch('./data/price-history.json', {cache: 'no-cache', signal: AbortSignal.timeout(8500)});
     if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('History unavailable');
     const {snapshots, nextDate, trackedIds: tracked} = await response.json();
     if (!Array.isArray(snapshots) || !Array.isArray(tracked)) throw new Error('Invalid history');

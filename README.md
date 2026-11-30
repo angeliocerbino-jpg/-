@@ -5,13 +5,13 @@
 ## 更新现有 Netlify 站点
 
 1. 将压缩包解压后的**全部内容**提交到现有 Netlify 站点连接的 GitHub 仓库默认分支。确保仓库根目录有 `netlify.toml`、`netlify/functions/`、`promotions/`、`scripts/` 和 `.github/workflows/update-promotions.yml`。若仓库曾单独部署促销页面，以本包中的同名工作流替代旧工作流。
-2. 在现有 Netlify 项目中确认 Production branch 指向该默认分支。构建命令为 `npm run build`，发布目录为 `public`。若现有项目已连好仓库，推送后会自动部署。复用原报价站点可继续读取原有 Netlify Blobs 价格历史。
-3. 在 GitHub 的 Actions 中确认 **Update Hungarian promotions** 已启用，且仓库规则允许它把促销快照提交回默认分支。促销快照提交后，Netlify 会自动发布同一站点。
-4. 部署后可在 Netlify 的 Functions 页面点 `capture-prices` → **Run now** 检查报价采集。到期才实际抓取。若要提前测试促销，可在 GitHub Actions 点 **Run workflow**，这会即时扫描并从本轮起重算 15 天。
+2. 在现有 Netlify 项目中确认 Production branch 指向该默认分支。构建命令为 `npm run build`，发布目录为 `public`。若现有项目已连好仓库，推送后会自动部署。报价历史随仓库的 data/price-history.json 发布。
+3. 在 GitHub 的 Actions 中确认 **Update Hungarian prices and promotions** 已启用，且仓库规则允许它把价格和促销快照提交回默认分支。快照提交后，Netlify 会发布同一站点。
+4. 在 GitHub Actions 点 **Run workflow** 可立即抓取价格和促销，两项成功后分别从本次起重算 15 天。
 
 ## 自动抓取范围与周期
 
-- **车型报价**：Netlify 每天 UTC 08:00（北京时间 16:00）检查是否到期。到期时请求全部 35 款车型对应的报价来源，页面筛选和移除车型不会改变抓取范围。结果存入当前站点的 Netlify Blobs。第一次没有历史时立即到期，之后每隔 15 天采一次。月报基准价仍可单独查看。
+- **车型报价**由 GitHub Actions 每天检查是否到期。每隔 15 天采集 35 款车型对应报价，写入 data/price-history.json。页面筛选和移除车型操作保存在浏览器，抓取范围按仓库配置执行。首个快照来自原 Netlify 站的价格历史。月报基准价仍可单独查看。
 - **促销动态**：GitHub Actions 每天 UTC 08:17（北京时间 16:17）检查是否到期。到期扫描 Honda、Kawasaki、Suzuki、Benelli、Zontes 的全部已配置入口和扫描器识别到的活动或车型链接。沿用随包快照的下一次计划日期，两类任务可在不同日期到期。促销来源、失败保留逻辑和可选 DeepL 中文翻译见 `promotions/README.md`。
 - 两项任务都在未到期时跳过外部报价和促销来源请求。部分来源不可用时，按页面显示的成功、失败和核对状态判断本轮结果。
 
